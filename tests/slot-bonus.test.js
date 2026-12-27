@@ -13,7 +13,7 @@ test('scatter awards ten/fifteen/twenty free spins',()=>{
 
 test('Scatter probability is configured independently for each reel',()=>{
   const rules=Array.from({length:5},(_,i)=>({
-    reel_index:i+1,chance_percent:i<3?100:0,max_symbols:1
+    reel_index:i+1,chance_percent:i<3?100:0,max_symbols:1,weight_1:100
   }));
   const placed=scatterOnBoard(Array(20).fill(1),99,rules,4,5,()=>0);
   assert.equal(placed.count,3);
@@ -64,7 +64,7 @@ test('bonus respins can land Scatters without replacing locked symbols',()=>{
     return {total:win?8:0,wins:win?[{symbolId:1,reels:3,prize:8}]:[]};
   };
   const rules=Array.from({length:5},(_,i)=>({
-    reel_index:i+1,chance_percent:i===3?100:0,max_symbols:1
+    reel_index:i+1,chance_percent:i===3?100:0,max_symbols:1,weight_1:100
   }));
   const round=playBonusRound({
     symbols,payouts:{},bet:10,reels,rows,randomInt,scoreBoard,
@@ -83,9 +83,17 @@ test('bonus respins can land Scatters without replacing locked symbols',()=>{
 test('Scatter landing never overwrites a previously frozen cell',()=>{
   const locked=new Set([0,5,10,15]);
   const rules=Array.from({length:5},(_,i)=>({
-    reel_index:i+1,chance_percent:100,max_symbols:4
+    reel_index:i+1,chance_percent:100,max_symbols:4,weight_1:0,weight_2:0,weight_3:0,weight_4:100
   }));
   const result=scatterOnBoard(Array(20).fill(1),99,rules,4,5,n=>n-1,locked);
   for(const cell of locked)assert.equal(result.cells[cell],1);
   assert.equal(result.count,16);
+});
+
+test('zero quantity weights disable Scatter even on a triggered reel',()=>{
+  const rules=[{reel_index:1,chance_percent:100,max_symbols:4,weight_1:0,weight_2:0,weight_3:0,weight_4:0}];
+  const original=Array(4).fill(1);
+  const result=scatterOnBoard(original,99,rules,4,1,()=>0);
+  assert.equal(result.count,0);
+  assert.deepEqual(result.cells,original);
 });
