@@ -5,8 +5,9 @@ const multer = require('multer');
 const { gameLayout } = require('./game-layout');
 const { EGYPT_LINES } = require('./egypt-bonus');
 
-const uploadsDir=path.join(__dirname,'data','game-uploads');
-fs.mkdirSync(uploadsDir,{recursive:true,mode:0o700});
+const demoMode=process.env.SLOT_DEMO === '1' || process.env.VERCEL === '1';
+const uploadsDir=demoMode ? path.join(require('node:os').tmpdir(),'slotjava-demo-no-uploads') : path.join(__dirname,'data','game-uploads');
+if (!demoMode) fs.mkdirSync(uploadsDir,{recursive:true,mode:0o700});
 
 const assetTypes={
   background:{label:'Фон игрового окна',kind:'image'},

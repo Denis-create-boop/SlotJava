@@ -13,6 +13,7 @@ const { SPACE_LINES,scoreSpaceLines,resolveSpaceWildBonus } = require('./space-r
 const { EGYPT_LINES,egyptWeightedPicker,egyptBonusBoard,scoreEgyptBonus,egyptFreeSpinsFor,scoreEgyptSymbolSet,scoreEgyptBaseLines,nextEgyptBonusSeries,excludeEgyptWildOnSelectedReels } = require('./egypt-bonus');
 
 const app = express();
+const DEMO_MODE = process.env.SLOT_DEMO === '1' || process.env.VERCEL === '1';
 const PORT = Number(process.env.PORT || 3000);
 const IS_PRODUCTION = process.env.NODE_ENV === 'production';
 app.disable('x-powered-by');
@@ -57,7 +58,11 @@ function safeEqual(a,b) {
 // Persisted secret survives app restarts, but is ignored by Git.
 const secretFile=path.join(__dirname,'data','.csrf-secret');
 let csrfSecret;
-try {
+if (DEMO_MODE) {
+  const value = process.env.SLOT_DEMO_SECRET;
+  if (!value || Buffer.byteLength(value)<32) throw new Error('Set SLOT_DEMO_SECRET (minimum 32 bytes) for public demo');
+  csrfSecret = crypto.createHash('sha256').update(value).digest();
+} else try {
   csrfSecret=fs.readFileSync(secretFile);
 } catch(e) {
   if(e.code!=='ENOENT') throw e;
@@ -86,8 +91,10 @@ function safeRequestSource(req) {
   const site=req.get('sec-fetch-site');
   return !site || site==='same-origin' || site==='none';
 }
+if (DEMO_MODE) app.use(require('./demo-session').createDemoMiddleware({db,secret:csrfSecret,cookies,setCookie,clearCookie}));
 app.use((req,res,next) => {
   res.set('Cache-Control', 'no-store');
+  if (DEMO_MODE) return next();
   const c=cookies(req);
   req.sessionToken=c.slot_session;
   req.session=null; req.user=null;
@@ -115,23 +122,23 @@ function postGuard(req,res,next) {
   }
   next();
 }
-function layout(title,body,user,csrf,balanceLabel) {
+function layout(title,body,user,csrf,balanceLabel,isAdminPage=false) {
   const menu=user
     ? '<a href="/">Главная</a>'+(user.role==='admin'?'<a href="/admin">Админ-панель</a>':'')+
       (balanceLabel===null?'':'<span class="header-user-balance" aria-label="Баланс Первой игры"><span>Баланс</span><strong>'+h(balanceLabel)+'</strong></span>')+
-      '<form method="post" action="/logout" class="inline">'+csrfInput(csrf)+'<button type="submit">Выход</button></form>'
+      '<form method="post" action="/logout" class="inline">'+csrfInput(csrf)+'<button type="submit">'+(DEMO_MODE?'Начать заново':'Выход')+'</button></form>'
     : '<a href="/login">Войти</a><a href="/register">Регистрация</a>';
   return '<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+
-    '<title>'+h(title)+' · SlotJava</title><link rel="stylesheet" href="/static/style.css?v=classic-wild-zoom-reduced-20261123"></head>'+
-    '<body><header><a class="brand" href="/">🎰 SlotJava</a><nav>'+menu+'</nav></header><main>'+body+'</main>'+
-    '<footer>SlotJava · браузерная версия в разработке · сборка egypt-art-3</footer><script src="/static/app.js?v=classic-wild-custom-awards-20261123" defer></script></body></html>';
+    '<title>'+h(title)+' · SlotJava</title><link rel="stylesheet" href="/static/style.css?v=portfolio-demo-20261227"></head>'+
+    '<body'+(DEMO_MODE&&isAdminPage?' class="demo-admin"':'')+'><header><a class="brand" href="/">🎰 SlotJava</a><nav><a class="portfolio-return" href="https://portfolio-drab-two-77ju61s0t2.vercel.app/">← К портфолио</a>'+menu+'</nav></header><main>'+(DEMO_MODE?'<p class="demo-notice" role="note">Демонстрация · только условные очки, без платежей и вывода денег'+(isAdminPage?' · админ-панель доступна только для просмотра':'')+'</p>':'')+body+'</main>'+
+    '<footer>SlotJava · браузерная версия в разработке · сборка egypt-art-3</footer><script src="/static/app.js?v=portfolio-demo-20261227" defer></script></body></html>';
 }
 function sendPage(res,title,body,req,status=200) {
   let balanceLabel=null;
   if(req.user&&!req.path.startsWith('/games/')){
     balanceLabel=db.prepare('SELECT balance FROM user_balances WHERE user_id=?').get(req.user.id)?.balance??1000;
   }
-  res.status(status).send(layout(title,body,req.user,req.session?.csrf_token,balanceLabel));
+  res.status(status).send(layout(title,body,req.user,req.session?.csrf_token,balanceLabel,req.path.startsWith('/admin')));
 }
 function redirectHomeIfLogged(req,res,next){if(req.user)return res.redirect('/');next();}
 function authForm(title,action,req,res,error='') {
@@ -876,6 +883,7 @@ function login(req,res,user){
   res.redirect(user.role==='admin'?'/admin':'/');
 }
 app.post('/logout',postGuard,(req,res)=>{
+  if(DEMO_MODE){req.demoReset=true;return res.redirect('/');}
   if(req.sessionToken)db.prepare('DELETE FROM sessions WHERE token_hash=?').run(sha(req.sessionToken));
   clearCookie(res,'slot_session',req.secure);
   res.redirect('/');
@@ -883,7 +891,7 @@ app.post('/logout',postGuard,(req,res)=>{
 app.get('/admin',adminOnly,(req,res)=>{
   const users=db.prepare(`SELECT u.id,u.username,u.role,u.active,u.created_at,
     COALESCE(b.balance,1000) AS balance FROM users u
-    LEFT JOIN user_balances b ON b.user_id=u.id ORDER BY u.id`).all();
+    LEFT JOIN user_balances b ON b.user_id=u.id ${DEMO_MODE?'WHERE u.id=?':''} ORDER BY u.id`).all(...(DEMO_MODE?[req.user.id]:[]));
   const csrf=req.session.csrf_token;
   const rows=users.map(user=>{
     const controls=user.id===req.user.id?'<small>Вы</small>':
@@ -895,7 +903,7 @@ app.get('/admin',adminOnly,(req,res)=>{
       '<input type="number" name="balance" min="0" max="1000000000" step="1" value="'+user.balance+
       '" aria-label="Баланс пользователя '+h(user.username)+'" required> '+
       '<button type="submit">Сохранить</button></form>';
-    return '<tr><td>'+user.id+'</td><td>'+h(user.username)+'</td><td>'+h(user.role)+'</td><td>'+
+    return '<tr><td>'+user.id+'</td><td>'+h(DEMO_MODE?'Гость':user.username)+'</td><td>'+h(user.role)+'</td><td>'+
       (user.active?'Активен':'Заблокирован')+'</td><td>'+h(user.created_at)+'</td><td>'+balanceForm+
       '</td><td>'+controls+'</td></tr>';
   }).join('');
@@ -959,4 +967,5 @@ app.use((err,req,res,next)=>{
   res.status(500).send('Ошибка сервера');
 });
 db.prepare('DELETE FROM sessions WHERE expires_at < ?').run(Date.now());
-app.listen(PORT,'0.0.0.0',()=>console.log('SlotJava: http://localhost:'+PORT));
+module.exports = app;
+if(require.main===module && process.env.VERCEL!=='1') app.listen(PORT,'0.0.0.0',()=>console.log('SlotJava: http://localhost:'+PORT));

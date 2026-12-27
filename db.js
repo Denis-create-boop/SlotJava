@@ -4,8 +4,9 @@ const crypto = require('node:crypto');
 const Database = require('better-sqlite3');
 
 const dir = path.join(__dirname, 'data');
-fs.mkdirSync(dir, { recursive: true });
-const db = new Database(path.join(dir, 'slotjava.sqlite'));
+const demoMode = process.env.SLOT_DEMO === '1' || process.env.VERCEL === '1';
+if (!demoMode) fs.mkdirSync(dir, { recursive: true });
+const db = new Database(demoMode ? ':memory:' : path.join(dir, 'slotjava.sqlite'));
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
 db.exec(`

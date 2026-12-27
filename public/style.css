@@ -2624,3 +2624,10 @@ body:has(.slot-game.slot-theme-space)>header{
     transform:scale(1.08);
   }
 }
+
+/* Portfolio and public demo */
+.portfolio-return{display:inline-flex;align-items:center;padding:8px 12px;border:1px solid #aa91f0;border-radius:10px;white-space:nowrap;color:#ddd2ff;background:#392c5b40}
+.portfolio-return:hover{color:white;background:#59457a70;text-decoration:none}
+.demo-notice{margin:0 auto 18px;font-size:.86rem;color:#c5c5d0;text-align:center;padding:9px 14px;border:1px solid #5b5569;border-radius:12px;background:#282333}
+.demo-admin main form[method="post"] :is(button,input,select,textarea){pointer-events:none;opacity:.65}
+@media(max-width:600px){header{padding:12px 16px;gap:12px}header nav{width:100%;gap:8px 12px}header nav a{font-size:.9rem}.portfolio-return{padding:7px 10px}.demo-notice{font-size:.78rem}}

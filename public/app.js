@@ -2075,3 +2075,13 @@
     }
   });
 })();
+
+document.addEventListener('DOMContentLoaded',()=>{
+  if (!document.body.classList.contains('demo-admin')) return;
+  document.querySelectorAll('main form[method="post"]').forEach(form=>{
+    form.addEventListener('submit',event=>event.preventDefault());
+    form.querySelectorAll('button[type="submit"],button:not([type]),input,select,textarea').forEach(element=>{
+      if(element.type!=='hidden') element.disabled=true;
+    });
+  });
+});

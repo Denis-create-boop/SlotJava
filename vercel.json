@@ -1,0 +1,9 @@
+{
+  "framework": "express",
+  "rewrites": [
+    {
+      "source": "/static/:path*",
+      "destination": "/:path*"
+    }
+  ]
+}
