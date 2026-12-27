@@ -2631,3 +2631,33 @@ body:has(.slot-game.slot-theme-space)>header{
 .demo-notice{margin:0 auto 18px;font-size:.86rem;color:#c5c5d0;text-align:center;padding:9px 14px;border:1px solid #5b5569;border-radius:12px;background:#282333}
 .demo-admin main form[method="post"] :is(button,input,select,textarea){pointer-events:none;opacity:.65}
 @media(max-width:600px){header{padding:12px 16px;gap:12px}header nav{width:100%;gap:8px 12px}header nav a{font-size:.9rem}.portfolio-return{padding:7px 10px}.demo-notice{font-size:.78rem}}
+
+/* Full thematic illustrations from the portfolio demo. Original game geometry stays untouched. */
+.game-card.game-card-demo-art .game-card-link{display:block;position:relative}
+.game-card.game-card-demo-art img,.admin-game-link.admin-game-demo-art img{width:100%;height:auto;aspect-ratio:8/5;object-fit:cover;padding:0;display:block}
+.game-card.game-card-demo-art h2{position:relative;margin:0;padding:16px 12px;text-align:center;background:linear-gradient(180deg,#303039,#191920);border-top:1px solid #d5b16b50}
+.game-card.game-card-demo-art:hover img{filter:brightness(1.13) saturate(1.08)}
+.demo-game-wallpaper{position:fixed;inset:0;width:100vw;height:100dvh;object-fit:cover;pointer-events:none;z-index:0;filter:brightness(.76)}
+body:has(.slot-game.demo-art)>main{position:relative;isolation:isolate}
+body:has(.slot-game.demo-art)>header,body:has(.slot-game.demo-art)>footer{position:relative;z-index:2}
+body:has(.slot-game.demo-art)>main>.demo-notice{position:relative;z-index:1;background:#171523dd}
+body:has(.slot-game.demo-art)>main>.slot-game{position:relative;z-index:1}
+body:has(.slot-game.demo-art.slot-theme-classic)>main>.slot-game{
+  background:linear-gradient(140deg,#180b0cc7,#1d1b25e3),url('/static/images/demo/classic-background.webp') center/cover;
+  border-color:#c28239;box-shadow:0 12px 48px #000b,0 0 34px #ff8e333a,inset 0 0 28px #e3872820
+}
+body:has(.slot-game.demo-art.slot-theme-egypt)>main>.slot-game{
+  background:linear-gradient(145deg,#19101980,#291708c7),url('/static/images/demo/egypt-background.webp') center/cover;
+  border-color:#edb954;box-shadow:0 12px 48px #000b,0 0 34px #e8bf5840
+}
+body:has(.slot-game.demo-art.slot-theme-space)>main>.slot-game{
+  background:linear-gradient(145deg,#080d2688,#13163bc7),url('/static/images/demo/space-background.webp') center/cover;
+  border-color:#81a9fa8c;box-shadow:0 12px 48px #000b,0 0 34px #6c63ff35
+}
+.slot-game.demo-art.slot-theme-classic .reel-cell-bg{background:
+  radial-gradient(ellipse at 50% 30%,#79402e35,transparent 65%),
+  repeating-linear-gradient(45deg,#cd8d3310 0,#cd8d3310 1px,transparent 1px,transparent 22px),
+  linear-gradient(135deg,#21151c,#160f18);border-bottom-color:#b78a5060}
+.slot-game.demo-art.slot-theme-classic .slot-reels{border-color:#cf934e;box-shadow:0 0 18px #ee9d4335,inset 0 0 8px #d29a5050}
+.slot-game.demo-art .ribbon-tile img{filter:drop-shadow(0 3px 5px #000a)}
+@media(max-width:700px){.demo-game-wallpaper{object-position:center center;filter:brightness(.63)}.game-card.game-card-demo-art h2{font-size:clamp(1rem,4vw,1.3rem)}}

@@ -47,12 +47,29 @@ test('cloud demo uses original routes, isolated signed state, read-only admin an
     assert.equal(home.status,200);assert.match(home.body,/К портфолио/);
     assert.match(home.body,/https:\/\/portfolio-drab-two-77ju61s0t2\.vercel\.app\//);
     assert.match(home.body,/условные очки/);
+    for (const name of ['classic','egypt','space']) {
+      assert.match(home.body,new RegExp(name+'-cover\\.webp'));
+      const image=await browser.request('/static/images/demo/'+name+'-cover.webp');
+      assert.equal(image.status,200);assert.match(image.headers.get('content-type'),/image\/webp/);
+    }
     const otherHome=await other.request('/');
     assert.notEqual(csrf(home.body),csrf(otherHome.body));
     for(const slug of ['slot-classic','golden-seven','lucky-stars']){
       const game=await browser.request('/games/'+slug);
       assert.equal(game.status,200);assert.match(game.body,/slot-spin-form/);
       assert.match(game.body,/data-symbol-def/);
+      assert.match(game.body,/demo-game-wallpaper/);
+      const name={'slot-classic':'classic','golden-seven':'egypt','lucky-stars':'space'}[slug];
+      assert.match(game.body,new RegExp(name+'-background\\.webp'));
+      const background=await browser.request('/static/images/demo/'+name+'-background.webp');
+      assert.equal(background.status,200);assert.match(background.headers.get('content-type'),/image\/webp/);
+      const images=new Set([...game.body.matchAll(/data-image="([^\"]+)"/g)].map(match=>match[1].split('#')[0]));
+      assert.ok([...game.body.matchAll(/data-image="([^\"]+)"/g)].length>=10);
+      assert.ok(images.size>=3);
+      for (const path of images) {
+        const image=await browser.request(path);
+        assert.equal(image.status,200,path); assert.match(image.headers.get('content-type'),/^image\//);
+      }
       const response=await browser.request('/games/'+slug+'/spin',{_csrf:csrf(game.body)});
       assert.equal(response.status,200,response.body);
       const json=JSON.parse(response.body);assert.ok(Array.isArray(json.cells));assert.ok(Number.isInteger(json.balance));

@@ -14,6 +14,11 @@ const { EGYPT_LINES,egyptWeightedPicker,egyptBonusBoard,scoreEgyptBonus,egyptFre
 
 const app = express();
 const DEMO_MODE = process.env.SLOT_DEMO === '1' || process.env.VERCEL === '1';
+const DEMO_ART = Object.freeze({
+  'slot-classic': {cover:'/static/images/demo/classic-cover.webp', background:'/static/images/demo/classic-background.webp'},
+  'golden-seven': {cover:'/static/images/demo/egypt-cover.webp', background:'/static/images/demo/egypt-background.webp'},
+  'lucky-stars': {cover:'/static/images/demo/space-cover.webp', background:'/static/images/demo/space-background.webp'}
+});
 const PORT = Number(process.env.PORT || 3000);
 const IS_PRODUCTION = process.env.NODE_ENV === 'production';
 app.disable('x-powered-by');
@@ -129,9 +134,9 @@ function layout(title,body,user,csrf,balanceLabel,isAdminPage=false) {
       '<form method="post" action="/logout" class="inline">'+csrfInput(csrf)+'<button type="submit">'+(DEMO_MODE?'Начать заново':'Выход')+'</button></form>'
     : '<a href="/login">Войти</a><a href="/register">Регистрация</a>';
   return '<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+
-    '<title>'+h(title)+' · SlotJava</title><link rel="stylesheet" href="/static/style.css?v=portfolio-demo-20261227"></head>'+
+    '<title>'+h(title)+' · SlotJava</title><link rel="stylesheet" href="/static/style.css?v=portfolio-art-20261227"></head>'+
     '<body'+(DEMO_MODE&&isAdminPage?' class="demo-admin"':'')+'><header><a class="brand" href="/">🎰 SlotJava</a><nav><a class="portfolio-return" href="https://portfolio-drab-two-77ju61s0t2.vercel.app/">← К портфолио</a>'+menu+'</nav></header><main>'+(DEMO_MODE?'<p class="demo-notice" role="note">Демонстрация · только условные очки, без платежей и вывода денег'+(isAdminPage?' · админ-панель доступна только для просмотра':'')+'</p>':'')+body+'</main>'+
-    '<footer>SlotJava · браузерная версия в разработке · сборка egypt-art-3</footer><script src="/static/app.js?v=portfolio-demo-20261227" defer></script></body></html>';
+    '<footer>SlotJava · браузерная версия в разработке · сборка egypt-art-3</footer><script src="/static/app.js?v=portfolio-art-20261227" defer></script></body></html>';
 }
 function sendPage(res,title,body,req,status=200) {
   let balanceLabel=null;
@@ -166,9 +171,10 @@ app.get('/',(req,res)=>{
     const logo=logoAssignment
       ?(logoAssignment.builtin_path||'/game-library/'+game.id+'/'+logoAssignment.library_image_id)
       :logoAsset?'/game-assets/'+game.id+'/logo':null;
-    const cardImage=logo||game.image_path;
-    return '<article class="game-card'+(logo?' game-card-has-logo':'')+'"><a class="game-card-link" href="/games/'+encodeURIComponent(game.slug)+'">'+
-      '<img loading="lazy" src="'+h(cardImage)+'" alt="'+(logo?'Логотип':'Обложка')+' игры '+h(game.title)+'" width="720" height="450">'+
+    const demoArt=DEMO_MODE?DEMO_ART[game.slug]:null;
+    const cardImage=demoArt?.cover||logo||game.image_path;
+    return '<article class="game-card'+(demoArt?' game-card-demo-art':logo?' game-card-has-logo':'')+'"><a class="game-card-link" href="/games/'+encodeURIComponent(game.slug)+'">'+
+      '<img loading="lazy" src="'+h(cardImage)+'" alt="'+(logo&&!demoArt?'Логотип':'Обложка')+' игры '+h(game.title)+'" width="720" height="450">'+
       '<h2>'+h(game.title)+'</h2></a></article>';
   }).join('');
   sendPage(res,'Игры','<section class="games-section"><div class="section-title"><p class="eyebrow">Каталог игр</p><h1>Выберите игру</h1></div>'+
@@ -343,12 +349,15 @@ function firstGamePage(game,req){
   const libraryBackgrounds=new Map(getGameBackgroundImages(game.id).map(item=>[
     item.asset_key,item.builtin_path||'/game-library/'+game.id+'/'+item.library_image_id
   ]));
-  const url=key=>libraryBackgrounds.get(key)||assetUrl(assets,key,game.id);
+  const demoArt=DEMO_MODE?DEMO_ART[game.slug]:null;
+  const url=key=>(key==='background'&&demoArt?demoArt.background:null)||libraryBackgrounds.get(key)||assetUrl(assets,key,game.id);
   const backgroundImage=(key,cls)=>url(key)?'<img class="'+cls+'" src="'+h(url(key))+'" alt="" aria-hidden="true">':'';
   // A reel-field image must not also become the full-screen wallpaper when
   // an administrator selected the same library image for both positions.
-  const spacePageImage=game.slug==='lucky-stars'&&url('background')&&url('background')!==url('reels_background')
-    ?backgroundImage('background','slot-page-background'):'';
+  const spacePageImage=demoArt
+    ?backgroundImage('background','demo-game-wallpaper')
+    :game.slug==='lucky-stars'&&url('background')&&url('background')!==url('reels_background')
+      ?backgroundImage('background','slot-page-background'):'';
 
   const {reels:reelCount,rows:rowCount,theme}=gameLayout(game);
   const reels=Array.from({length:reelCount},(_,col)=>{
@@ -369,7 +378,7 @@ function firstGamePage(game,req){
   const egyptDefaultKeys=new Map([
     ['Фараон','pharaoh'],['Клеопатра','cleopatra'],['Анубис','anubis'],
     ['Анкх','ankh'],['10','ten'],['J','j'],['Q','q'],['K','k'],['A','a'],
-    ['Скарабей','scarab'],['SCATTER','scarab']
+    ['Скарабей','scarab'],['SCATTER','scarab'],['Глаз Гора','horus'],['Пирамида','pyramid'],['Кобра','cobra'],['Сфинкс','sphinx'],['Солнце Ра','ra'],['Священная кошка','cat']
   ]);
   const hiddenEgyptArt=game.slug==='golden-seven'
     ?new Set(db.prepare('SELECT builtin_path FROM game_hidden_builtin_images WHERE game_id=?').all(game.id).map(row=>row.builtin_path))
@@ -378,7 +387,7 @@ function firstGamePage(game,req){
     if(game.slug!=='golden-seven')return selected||'';
     // Legacy sprite fragments cannot render independently in an img element.
     const old=/^\/static\/images\/egypt\/symbols\.svg#([a-z]+)$/i.exec(selected||'');
-    const supported=new Set(['pharaoh','cleopatra','anubis','ankh','scarab','ten','j','q','k','a']);
+    const supported=new Set(['pharaoh','cleopatra','anubis','ankh','scarab','ten','j','q','k','a','horus','pyramid','cobra','sphinx','ra','cat']);
     const key=old&&supported.has(old[1])?old[1]:egyptDefaultKeys.get(symbol.name);
     if(!key||(!old&&selected))return selected||'';
     const replacement='/static/images/egypt/premium-'+key+'.svg';
@@ -414,12 +423,12 @@ function firstGamePage(game,req){
       rule.reel_index===i+1&&rule.chance_percent>0&&rule.max_symbols>0)?'1':'0').join(',')
     :'';
   return spacePageImage+
-    '<div class="slot-game slot-theme-'+theme+'" data-game-id="'+game.id+'" data-reels="'+reelCount+'" data-rows="'+rowCount+'" data-scatter-id="'+(scatter?.symbolId||0)+'" data-wild-id="'+wildSymbol(game.id)+'" data-space-expanding-wild="'+h(url('space_expanding_wild')||'')+'" data-bonus-active="'+(bonusVisible?'1':'0')+'" data-classic-sticky-wilds="'+h(classicSticky.join(','))+'" data-egypt-selected="'+selectedEgypt+'" data-egypt-symbols="'+h(egyptSelectedIds.join(','))+'" data-egypt-scatter-eligible="'+egyptScatterOdds+'" data-egypt-line-count="'+egyptLinesCount+'" aria-busy="true">'+
+    '<div class="slot-game slot-theme-'+theme+(demoArt?' demo-art':'')+'" data-game-id="'+game.id+'" data-reels="'+reelCount+'" data-rows="'+rowCount+'" data-scatter-id="'+(scatter?.symbolId||0)+'" data-wild-id="'+wildSymbol(game.id)+'" data-space-expanding-wild="'+h(url('space_expanding_wild')||'')+'" data-bonus-active="'+(bonusVisible?'1':'0')+'" data-classic-sticky-wilds="'+h(classicSticky.join(','))+'" data-egypt-selected="'+selectedEgypt+'" data-egypt-symbols="'+h(egyptSelectedIds.join(','))+'" data-egypt-scatter-eligible="'+egyptScatterOdds+'" data-egypt-line-count="'+egyptLinesCount+'" aria-busy="true">'+
     '<div class="slot-loading-screen" id="slot-loading-screen" role="status" aria-live="polite">'+
       '<div class="slot-loading-panel"><span class="slot-loading-glyph" aria-hidden="true">✦</span>'+
       '<strong>ЗАГРУЗКА</strong>'+
       '<div class="slot-loading-progress" aria-hidden="true"><div id="slot-loading-fill"></div></div></div></div>'+
-    (game.slug==='lucky-stars'?'':backgroundImage('background','slot-full-background'))+
+    (demoArt?'':game.slug==='lucky-stars'?'':backgroundImage('background','slot-full-background'))+
     (game.slug==='golden-seven'?backgroundImage('egypt_bonus_background','slot-bonus-background'):game.slug==='lucky-stars'?backgroundImage('space_bonus_background','slot-bonus-background'):'')+
     '<a class="back-link game-catalog-link" href="/"><span aria-hidden="true">←</span> К каталогу</a>'+
     '<div class="slot-machine">'+
@@ -913,8 +922,9 @@ app.get('/admin',adminOnly,(req,res)=>{
     const logo=assigned
       ?(assigned.builtin_path||'/game-library/'+game.id+'/'+assigned.library_image_id)
       :uploaded?'/game-assets/'+game.id+'/logo':null;
-    return '<a class="admin-game-link'+(logo?' admin-game-has-logo':'')+'" href="/admin/games/'+game.id+'">'+
-      '<img src="'+h(logo||game.image_path)+'" alt="'+(logo?'Логотип':'Обложка')+' игры '+h(game.title)+'" width="720" height="450">'+
+    const demoArt=DEMO_MODE?DEMO_ART[game.slug]:null;
+    return '<a class="admin-game-link'+(demoArt?' admin-game-demo-art':logo?' admin-game-has-logo':'')+'" href="/admin/games/'+game.id+'">'+
+      '<img src="'+h(demoArt?.cover||logo||game.image_path)+'" alt="'+(logo&&!demoArt?'Логотип':'Обложка')+' игры '+h(game.title)+'" width="720" height="450">'+
       '<span>'+h(game.title)+'</span><small>Настройки игры</small></a>';
   }).join('');
   sendPage(res,'Админ-панель','<div class="admin-content"><section class="panel"><h1>Управление играми</h1>'+
