@@ -65,7 +65,8 @@ test('cloud demo uses original routes, isolated signed state, read-only admin an
       assert.equal(background.status,200);assert.match(background.headers.get('content-type'),/image\/webp/);
       const images=new Set([...game.body.matchAll(/data-image="([^\"]+)"/g)].map(match=>match[1].split('#')[0]));
       assert.ok([...game.body.matchAll(/data-image="([^\"]+)"/g)].length>=10);
-      assert.ok(images.size>=3);
+      assert.ok(images.size>=10);
+      assert.doesNotMatch(game.body,/data-image="[^"]+\.svg#/);
       for (const path of images) {
         const image=await browser.request(path);
         assert.equal(image.status,200,path); assert.match(image.headers.get('content-type'),/^image\//);

@@ -396,7 +396,15 @@ function firstGamePage(game,req){
   const symbols=(game.slug==='lucky-stars'?cosmicVisibleSymbols(game.id):getSymbols(game.id)).map(symbol=>{
     const assigned=chosenImages.get(symbol.id);
     const uploaded=url('symbol_'+symbol.id);
-    const image=egyptDefaultArt(symbol,assigned||uploaded||'');
+    let image=egyptDefaultArt(symbol,assigned||uploaded||'');
+    // Each symbol uses an independent image rather than an SVG fragment.
+    // Some mobile and desktop engines ignore SVG view fragments and show the whole sheet.
+    if(DEMO_MODE){
+      const cosmic=/^\/static\/images\/space\/symbols\.svg#(rocket|saturn|astronaut|galaxy|moon|satellite|comet|star|ufo|earth)$/.exec(image);
+      if(cosmic) image='/static/images/space/premium-'+cosmic[1]+'.svg';
+      const classic=/^\/static\/images\/symbols\/premium-letters\.svg#(a|q|j|k|ten|nine)$/.exec(image);
+      if(classic) image='/static/images/symbols/'+({ten:'10',nine:'9'}[classic[1]]||classic[1])+'.svg';
+    }
     const key=game.slug==='golden-seven'?egyptDefaultKeys.get(symbol.name):null;
     const defaultImage=key?'/static/images/egypt/premium-'+key+'.svg':'';
     const allowedDefault=defaultImage&&!hiddenEgyptArt.has(defaultImage)?defaultImage:'';
